@@ -53,20 +53,21 @@ and conflict detection use `git merge-tree --write-tree`.
   watch.pid     process id of the watcher, if one is running
   watch.log     output of the watcher
 
-refs/tsugi/ws/<workspace id>/latest         newest snapshot of the workspace
-refs/tsugi/ws/<workspace id>/snap/<seq>     one ref per snapshot
+refs/tsugi/ws/<workspace id>/latest          newest snapshot of the workspace
+refs/tsugi/ws/<workspace id>/snap/<seq>      one ref per snapshot
 
-<parent of repo>/<repo name>.tsugi/<name>/  worktrees created by tsugi
-<repo root>/tsugi.toml                      optional, user-written settings
+<parent of repo>/.<repo name>.tsugi/<name>/  worktrees created by tsugi
+<repo root>/tsugi.toml                       optional, user-written settings
 ```
 
 Snapshots live in the Git object database and are found through refs, so they
 survive the loss of `state.db`. Refs under `refs/tsugi/` are not pushed by
 `git push` unless a refspec asks for them (`git push --mirror` does).
 
-Worktrees created by tsugi live next to the repository and not inside it, so
-that file watchers and search tools of the main worktree do not descend into
-them, and on the same volume, so that files can be cloned copy-on-write.
+Worktrees created by tsugi live in a hidden folder next to the repository
+and not inside it, so that file watchers and search tools of the main
+worktree do not descend into them, and on the same volume, so that files can
+be cloned copy-on-write.
 
 ## Snapshots
 
@@ -153,7 +154,8 @@ branch as a single commit.
 3. Create the commit `C` with the merged tree and the single parent `B`.
 4. Run the commands of `publish.verify` in a temporary detached worktree
    checked out at `C`, with the paths of `workspace.copy` cloned from the
-   workspace. A command that exits non-zero stops the publish; the base
+   workspace, or everything the workspace ignores when `workspace.copy` is
+   not set. A command that exits non-zero stops the publish; the base
    branch has not moved. Results are stored per tree and command, so an
    unchanged tree is not verified twice. The repository lock is released
    during this step: verification can take minutes, and other commands and
@@ -279,7 +281,8 @@ of the same function; nothing else in tsugi depends on a specific agent.
 ```toml
 [workspace]
 # Ignored paths that are cloned (copy-on-write where the filesystem supports
-# it) from the main worktree into every new workspace.
+# it) from the main worktree into every new workspace. Without this key,
+# everything git ignores that exists there is cloned; `[]` clones nothing.
 copy = ["node_modules", ".env"]
 # Branch that new workspaces start from and publish to.
 base = "main"

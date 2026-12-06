@@ -18,7 +18,8 @@ pub struct Config {
 #[serde(default, deny_unknown_fields)]
 pub struct WorkspaceConfig {
     /// Ignored paths cloned from the main worktree into new workspaces.
-    pub copy: Vec<String>,
+    /// Without this setting, everything git ignores there is cloned.
+    pub copy: Option<Vec<String>>,
     /// Branch new workspaces start from and publish to.
     pub base: Option<String>,
 }

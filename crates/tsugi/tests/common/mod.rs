@@ -44,7 +44,7 @@ impl Sandbox {
 
     /// Directory of a workspace created by `tsugi ws new`.
     pub fn workspace(&self, name: &str) -> PathBuf {
-        self.root.parent().unwrap().join("repo.tsugi").join(name)
+        self.root.parent().unwrap().join(".repo.tsugi").join(name)
     }
 
     pub fn command(&self, args: &[&str]) -> Command {

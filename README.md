@@ -101,7 +101,9 @@ how an agent can use tsugi itself.
 ```toml
 [workspace]
 # Ignored paths cloned from the main worktree into every new workspace.
-# On APFS, Btrfs and XFS the data is shared until one side changes it.
+# Without this key, everything git ignores that exists there is cloned.
+# `copy = []` clones nothing. On APFS, Btrfs and XFS the data is shared
+# until one side changes it; elsewhere it is copied in full.
 copy = ["node_modules", ".env"]
 # Branch that new workspaces start from and publish to.
 base = "main"
@@ -146,7 +148,7 @@ open repositories are watched.
 - `.git/tsugi/`: a SQLite database with tasks, the names of workspaces and
   the operation log; lock files; logs.
 - Refs under `refs/tsugi/`, which keep the snapshots alive.
-- Worktrees in `../<repository>.tsugi/`, on branches named `tsugi/<name>`.
+- Worktrees in `../.<repository>.tsugi/`, on branches named `tsugi/<name>`.
 
 `tsugi uninstall` deletes the first two. The worktrees and their branches
 are ordinary Git worktrees and branches and are left for you to keep or

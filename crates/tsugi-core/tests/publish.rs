@@ -163,6 +163,20 @@ fn verification_runs_on_the_merged_commit_and_is_remembered() {
 }
 
 #[test]
+fn verification_receives_what_the_workspace_ignores() {
+    let t = TestRepo::with_config(
+        "[publish]\nverify = [\"test -f ignored/deps/lib.txt && test -f build.log\"]\n",
+    );
+    let ws = t.repo.workspace_new("feature", None, None).unwrap();
+    write(&ws.path, "ignored/deps/lib.txt", "dependency\n");
+    write(&ws.path, "build.log", "log\n");
+    write(&ws.path, "feature.txt", "feature\n");
+
+    let outcome = t.repo.publish(&ws, None, true).unwrap();
+    assert!(outcome.verifications[0].passed);
+}
+
+#[test]
 fn undo_of_publish_moves_the_base_branch_back() {
     let t = TestRepo::new();
     let ws = t.repo.workspace_new("feature", None, None).unwrap();

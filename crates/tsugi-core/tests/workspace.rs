@@ -11,7 +11,7 @@ fn new_workspace_is_a_worktree_on_its_own_branch() {
     let task = t.repo.task_new("Fix login").unwrap();
     let ws = t.repo.workspace_new("login", Some(&task), None).unwrap();
 
-    assert_eq!(ws.path, t.root.parent().unwrap().join("repo.tsugi/login"));
+    assert_eq!(ws.path, t.root.parent().unwrap().join(".repo.tsugi/login"));
     assert_eq!(ws.origin, Origin::Created);
     assert_eq!(ws.task_id.as_deref(), Some(task.id.as_str()));
     assert_eq!(
@@ -47,7 +47,7 @@ fn new_workspace_rejects_bad_and_taken_names() {
     ));
     // A refused command leaves nothing behind.
     assert_eq!(t.repo.workspaces().unwrap().len(), 2);
-    assert!(!t.root.parent().unwrap().join("repo.tsugi/two").exists());
+    assert!(!t.root.parent().unwrap().join(".repo.tsugi/two").exists());
 }
 
 #[test]
@@ -75,6 +75,53 @@ fn new_workspace_receives_configured_ignored_paths() {
     // The copy is independent of the original.
     write(&ws.path, "ignored/deps/lib.txt", "changed\n");
     assert_eq!(read(&t.root, "ignored/deps/lib.txt"), "dependency\n");
+}
+
+#[test]
+fn new_workspace_receives_everything_ignored_by_default() {
+    let t = TestRepo::new();
+    write(&t.root, "ignored/deps/lib.txt", "dependency\n");
+    write(&t.root, "apps/web/ignored/lib.txt", "nested\n");
+    write(&t.root, "debug.log", "log\n");
+    write(&t.root, "notes.txt", "untracked\n");
+    let ws = t.repo.workspace_new("deps", None, None).unwrap();
+    assert_eq!(read(&ws.path, "ignored/deps/lib.txt"), "dependency\n");
+    assert_eq!(read(&ws.path, "apps/web/ignored/lib.txt"), "nested\n");
+    assert_eq!(read(&ws.path, "debug.log"), "log\n");
+    assert!(!ws.path.join("notes.txt").exists());
+}
+
+#[test]
+fn ignored_file_in_an_untracked_directory_is_cloned_alone() {
+    let t = TestRepo::new();
+    write(&t.root, "drafts/plan.md", "untracked\n");
+    write(&t.root, "drafts/build.log", "log\n");
+    let ws = t.repo.workspace_new("deps", None, None).unwrap();
+    assert_eq!(read(&ws.path, "drafts/build.log"), "log\n");
+    assert!(!ws.path.join("drafts/plan.md").exists());
+}
+
+#[test]
+fn ignored_directory_holding_a_worktree_is_not_cloned() {
+    let t = TestRepo::new();
+    git(
+        &t.root,
+        &["worktree", "add", "--quiet", "-b", "inner", "ignored/inner"],
+    );
+    write(&t.root, "debug.log", "log\n");
+    let ws = t.repo.workspace_new("deps", None, None).unwrap();
+    assert!(!ws.path.join("ignored").exists());
+    assert_eq!(read(&ws.path, "debug.log"), "log\n");
+}
+
+#[test]
+fn empty_copy_list_clones_nothing() {
+    let t = TestRepo::with_config("[workspace]\ncopy = []\n");
+    write(&t.root, "ignored/deps/lib.txt", "dependency\n");
+    write(&t.root, "debug.log", "log\n");
+    let ws = t.repo.workspace_new("deps", None, None).unwrap();
+    assert!(!ws.path.join("ignored").exists());
+    assert!(!ws.path.join("debug.log").exists());
 }
 
 #[test]

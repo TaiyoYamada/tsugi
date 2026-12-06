@@ -12,6 +12,7 @@ import type { Trigger } from "@/bindings/Trigger";
 import type { WorkspaceStatus } from "@/bindings/WorkspaceStatus";
 
 const ROOT = "/work/shop";
+const WORKSPACES = "/work/.shop.tsugi";
 /** A second, quiet repository, to show the list of repositories. */
 const OTHER = "/work/blog";
 const now = () => Math.floor(Date.now() / 1000);
@@ -72,7 +73,7 @@ function status(
     id: name,
     name,
     task_id: task?.id ?? null,
-    path: `${ROOT}.tsugi/${name}`,
+    path: `${WORKSPACES}/${name}`,
     base: "main",
     origin: "created",
     created_at: now() - 7200,
@@ -133,7 +134,7 @@ const operations: Operation[] = [
   {
     id: 3,
     state: "done",
-    detail: { kind: "ws_new", workspace_id: "search", name: "search", path: `${ROOT}.tsugi/search`, branch: "tsugi/search" },
+    detail: { kind: "ws_new", workspace_id: "search", name: "search", path: `${WORKSPACES}/search`, branch: "tsugi/search" },
     started_at: now() - 3000,
     finished_at: now() - 3000,
     note: null,

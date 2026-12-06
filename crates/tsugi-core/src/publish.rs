@@ -374,10 +374,10 @@ impl Repo {
                 ])?;
                 // Dependencies come from the workspace being published: they
                 // match its code.
-                for entry in &self.config.workspace.copy {
-                    let from = source.path.join(entry);
-                    if from.symlink_metadata().is_ok() && !dir.join(entry).exists() {
-                        clone_path(&from, &dir.join(entry))?;
+                for relative in self.copy_sources(&source.path)? {
+                    let to = dir.join(&relative);
+                    if !to.exists() {
+                        clone_path(&source.path.join(&relative), &to)?;
                     }
                 }
                 fs::create_dir_all(log.parent().expect("inside the state directory"))?;

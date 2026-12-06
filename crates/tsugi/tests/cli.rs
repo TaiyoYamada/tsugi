@@ -149,7 +149,7 @@ fn uninstall_leaves_no_trace() {
     s.ok(&["ws", "new", "kept"]);
     s.ok(&["snapshot", "kept"]);
     let output = s.ok(&["uninstall"]);
-    assert!(output.contains("repo.tsugi/kept"));
+    assert!(output.contains(".repo.tsugi/kept"));
     assert!(!s.root.join(".git/tsugi").exists());
     assert_eq!(git(&s.root, &["for-each-ref", "refs/tsugi/"]), "");
     assert!(s.workspace("kept").exists());

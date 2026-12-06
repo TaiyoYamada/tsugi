@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use crate::error::{Error, Result};
 use crate::fscopy::clone_path;
+use crate::git::split_nul;
 use crate::model::{OpDetail, Origin, Removal, Snapshot, Task, Trigger, Workspace};
 use crate::oplog::Op;
 use crate::publish::DiffStat;
@@ -79,7 +80,7 @@ impl Repo {
         if path.exists() {
             return Err(Error::Refused(format!("{} already exists", path.display())));
         }
-        let sources = self.copy_sources()?;
+        let sources = self.copy_sources(&self.main_root)?;
 
         let workspace = Workspace {
             id: self.store.new_id()?,
@@ -123,9 +124,9 @@ impl Repo {
         })
     }
 
-    /// Directory that holds the worktrees tsugi creates: next to the
-    /// repository, so tools working in the main worktree do not descend into
-    /// them, and on the same volume, so files can be cloned.
+    /// Directory that holds the worktrees tsugi creates: a hidden folder next
+    /// to the repository, so tools working in the main worktree do not
+    /// descend into them, and on the same volume, so files can be cloned.
     fn workspaces_dir(&self) -> PathBuf {
         let name = self
             .main_root
@@ -135,13 +136,50 @@ impl Repo {
         self.main_root
             .parent()
             .unwrap_or(&self.main_root)
-            .join(format!("{name}.tsugi"))
+            .join(format!(".{name}.tsugi"))
     }
 
-    /// Paths from `workspace.copy` that exist in the main worktree.
-    fn copy_sources(&self) -> Result<Vec<PathBuf>> {
+    /// Paths to clone from the worktree at `root` into a new worktree: those
+    /// in `workspace.copy` that exist there or, without that setting,
+    /// everything git ignores there.
+    pub(crate) fn copy_sources(&self, root: &Path) -> Result<Vec<PathBuf>> {
+        let Some(copy) = &self.config.workspace.copy else {
+            // `--directory` lists an ignored directory once, as `dir/`.
+            let output = self.git.at(root).output(
+                &[
+                    "ls-files",
+                    "-z",
+                    "--others",
+                    "--ignored",
+                    "--exclude-standard",
+                    "--directory",
+                ],
+                None,
+            )?;
+            if !output.success() {
+                return Err(Error::Git {
+                    args: "ls-files --others --ignored".to_string(),
+                    stderr: output.stderr,
+                });
+            }
+            let workspaces = self.workspaces()?;
+            let mut sources = Vec::new();
+            for entry in split_nul(&output.stdout) {
+                let entry = String::from_utf8_lossy(entry);
+                let relative = PathBuf::from(entry.trim_end_matches('/'));
+                // A copied worktree keeps its `.git` file, and git commands in
+                // the copy would change the original worktree.
+                let holds_worktree = workspaces
+                    .iter()
+                    .any(|ws| ws.path.starts_with(root.join(&relative)));
+                if !holds_worktree {
+                    sources.push(relative);
+                }
+            }
+            return Ok(sources);
+        };
         let mut sources = Vec::new();
-        for entry in &self.config.workspace.copy {
+        for entry in copy {
             let relative = Path::new(entry);
             let inside = relative
                 .components()
@@ -151,7 +189,7 @@ impl Repo {
                     "workspace.copy: `{entry}` must be a path inside the repository"
                 )));
             }
-            if self.main_root.join(relative).symlink_metadata().is_ok() {
+            if root.join(relative).symlink_metadata().is_ok() {
                 sources.push(relative.to_path_buf());
             }
         }
